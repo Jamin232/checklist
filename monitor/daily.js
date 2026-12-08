@@ -981,11 +981,13 @@ const Daily = (function () {
             : (r.goodsStatus.includes('开查中') ? '开查中'
             : (r.goodsStatus.match(/索赔中|赔付中/) ? r.goodsStatus.match(/索赔中|赔付中/)[0] : '异常'));
           const ticketDisplay = r.tickets.length > 1 ? r.tickets.slice(0, 3).join('<br>') + (r.tickets.length > 3 ? `<br><span style="color:#888;font-size:10px">+${r.tickets.length - 3}更多</span>` : '') : (r.tickets[0] || r.mainTicket);
-          // 查验持续天数：优先 完成−开始；无完成则用 TODAY−开始；无开始则用「查验时长」字段兜底
+          // 查验持续天数：起算日只认「开始查验时间」字段（用户裁定 2026-12-08，与查验日期口径表一致），
+          // 不再用备注关键词/货物状态日期倒灌（旧口径会把"目的港查验"的到港日期误算成国外查验天数）。
+          // 优先 完成−开始；无完成用 TODAY−开始；无开始用「查验时长」字段兜底。
           let inspectDays = '';
           if (r.isInspecting) {
-            const dom = r.domInspectDate ? { start: r.domInspectDate, end: r.domInspectEnd, dur: r.domInspectDuration } : null;
-            const dest = r.destInspectDate ? { start: r.destInspectDate, end: r.destInspectEnd, dur: r.destInspectDuration } : null;
+            const dom = (r.domInspStartStrict || r.domInspectDuration > 0) ? { start: r.domInspStartStrict, end: r.domInspectEnd, dur: r.domInspectDuration } : null;
+            const dest = (r.destInspStartStrict || r.destInspectDuration > 0) ? { start: r.destInspStartStrict, end: r.destInspectEnd, dur: r.destInspectDuration } : null;
             const calc = o => {
               if (!o) return null;
               if (!o.start) return o.dur > 0 ? { days: o.dur, finished: false } : null;
