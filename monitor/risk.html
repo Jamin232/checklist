@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>查验风险学习模块</title>
+<script defer src="xlsx.full.min.js?v=0.20.1"></script>
+<script defer src="echarts.min.js?v=5.5.0"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Microsoft YaHei", sans-serif; color: #222; background: #f5f7fa; font-size: 13px; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px 22px 40px; }
+  .hd { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .hd h1 { font-size: 19px; margin: 0; font-weight: 600; }
+  .badge { font-size: 11px; padding: 3px 9px; border-radius: 11px; background: #e8f0fe; color: #2b5cb8; }
+  .sub { color: #888; font-size: 12px; margin-bottom: 16px; }
+  .sub a { color: #2b5cb8; text-decoration: none; }
+  .loaderr { display: none; background: #fff3f3; border: 1px solid #f0b8b8; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
+  .loaderr b { color: #c0392b; }
+  .loaderr input { margin-left: 8px; }
+  .loaderr button { margin-left: 8px; padding: 5px 12px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 5px; }
+  .panel { background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+  .filters label { display: flex; flex-direction: column; font-size: 11px; color: #888; gap: 4px; }
+  select, input[type=number] { padding: 6px 8px; border: 1px solid #d5dbe3; border-radius: 5px; font-size: 12px; background: #fff; min-width: 96px; }
+  .grp { border-top: 1px dashed #e3e8ef; margin-top: 12px; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+  .grp > span { font-size: 12px; color: #555; margin-right: 4px; }
+  .chk { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #444; cursor: pointer; }
+  .chk input { margin: 0; }
+  .attr { display: inline-flex; border: 1px solid #d5dbe3; border-radius: 5px; overflow: hidden; }
+  .attr label { padding: 5px 11px; cursor: pointer; font-size: 12px; background: #fff; border-right: 1px solid #d5dbe3; }
+  .attr label:last-child { border-right: 0; }
+  .attr input { display: none; }
+  .attr input:checked + span { color: #fff; }
+  .attr label:has(input:checked) { background: #2b5cb8; color: #fff; }
+  .btn { padding: 6px 16px; border: 0; border-radius: 5px; background: #2b5cb8; color: #fff; font-size: 12px; cursor: pointer; }
+  .rule { font-size: 12px; color: #666; line-height: 1.8; margin-bottom: 12px; background: #fafbfd; border: 1px solid #eef1f6; border-radius: 8px; padding: 10px 14px; }
+  .rule b { color: #333; }
+  .tag-ours { color: #c0392b; font-weight: 600; }
+  .tag-agent { color: #b8860b; font-weight: 600; }
+  .summary { font-size: 13px; color: #444; background: #f7f9fc; border-radius: 6px; padding: 9px 12px; margin-bottom: 12px; }
+  .summary b { color: #2b5cb8; }
+  .cards { display: grid; grid-template-columns: 2fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+  #riskChart { height: 420px; }
+  .chart-empty { display: flex; height: 100%; align-items: center; justify-content: center; color: #aaa; }
+  .how { font-size: 12px; color: #666; line-height: 1.9; }
+  .how h3 { font-size: 13px; margin: 0 0 6px; color: #333; }
+  .how ol { margin: 0; padding-left: 18px; }
+  .tblwrap { max-height: 520px; overflow: auto; border: 1px solid #e3e8ef; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 7px 10px; text-align: left; border-bottom: 1px solid #eef1f6; white-space: nowrap; }
+  th { position: sticky; top: 0; background: #f7f9fc; color: #666; font-weight: 500; z-index: 1; }
+  td:first-child { white-space: normal; min-width: 220px; }
+  .rk-high { color: #c0392b; font-weight: 600; }
+  .rk-mid { color: #b8860b; font-weight: 600; }
+  .rk-low { color: #2e8b57; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hd">
+    <h1>查验风险学习模块</h1>
+    <span class="badge">独立页签 · 不影响原看板</span>
+    <span id="hdrDate" style="margin-left:auto;color:#888;font-size:12px"></span>
+  </div>
+  <div class="sub">从历史查验记录学出「哪些组合容易出事」→ 下单前/在途给风险参考分。<a href="index.html">← 返回主看板</a></div>
+
+  <div id="loadError" class="loaderr">
+    <b id="loadErrorMsg">加载中…</b>
+    <button id="retryBtn" type="button">重试</button>
+    <input type="file" id="fallback" accept=".xlsx">
+  </div>
+
+  <div class="rule">
+    <b>查验归属规则（已按你的口径）：</b><br>
+    国外查验：国家为 <span class="tag-ours">德国/法国/英国</span> → 查我方货；其他国家 → <span class="tag-agent">代理层级</span>。<br>
+    国内查验：链接含「报关」字样 → <span class="tag-ours">查我方货</span>；链接空白 → <span class="tag-agent">查货代层级</span>（默认）。<br>
+    判定只看「开始查验时间」字段是否填写（与查验日期口径一致）。
+  </div>
+
+  <div class="panel">
+    <div class="filters">
+      <label>事业部<select id="fBiz"><option>全部</option></select></label>
+      <label>店铺<select id="fShop"><option>全部</option></select></label>
+      <label>国家<select id="fCountry"><option>全部</option></select></label>
+      <label>运输方式<select id="fMode"><option>全部</option></select></label>
+      <label>货代<select id="fAgent"><option>全部</option></select></label>
+      <label>出货月<select id="fTime"><option>全部</option></select></label>
+      <label>最少样本<input type="number" id="fMin" value="5" min="1" style="width:70px"></label>
+      <button id="btnLoad" class="btn" type="button">重新加载</button>
+    </div>
+    <div class="grp">
+      <span>查验归属：</span>
+      <label class="attr">
+        <label><input type="radio" name="attr" value="all" checked><span>全部查验</span></label>
+        <label><input type="radio" name="attr" value="ours"><span>查我方货</span></label>
+        <label><input type="radio" name="attr" value="agent"><span>查货代层级</span></label>
+      </label>
+    </div>
+    <div class="grp">
+      <span>分组维度（勾选后按该组合统计）：</span>
+      <div id="groupBox"></div>
+    </div>
+  </div>
+
+  <div class="summary" id="riskSummary">加载中…</div>
+
+  <div class="cards">
+    <div class="panel">
+      <div style="font-size:13px;font-weight:600;margin-bottom:6px">风险组合 TOP 15（风险分）</div>
+      <div id="riskChart"><div class="chart-empty">加载中…</div></div>
+    </div>
+    <div class="panel how">
+      <h3>这个分怎么理解</h3>
+      <ol>
+        <li>风险分 = 该组合历史查验率 × 100，再经贝叶斯平滑（样本少的向整体基线靠拢，避免 1 票 1 查验就 100 分）。</li>
+        <li>分数越高＝历史上这个组合越容易被查。红 ≥30 高危、黄 15–30 关注、绿 &lt;15 低。</li>
+        <li>切换「查我方货／查货代层级」，可以分别看影响你自己的风险、和货代层级的风险。</li>
+        <li>这是历史规律的统计，不是因果预测；样本越大的组合参考性越强。</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div style="font-size:13px;font-weight:600;margin-bottom:8px">风险明细表（最多显示 60 组）</div>
+    <div class="tblwrap"><table id="riskTable"><tr><td>加载中…</td></tr></table></div>
+  </div>
+</div>
+<script defer src="risk.js?v=20261216a"></script>
+</body>
+</html>
